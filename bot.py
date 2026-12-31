@@ -23,7 +23,7 @@ from statistics import NormalDist, fmean
 
 TOURNAMENTS = ["33232", "minibench", "33121"]  # Spring 2027, current MiniBench, Fall 2026 (closes 6 Jan 2027)
 RUNS = 2  # independent agents per question
-BATCH = 6  # questions per hourly run, the ones that close first
+BATCH = 8  # questions per hourly run, the ones that close first: two runs cover the 15 that MiniBench keeps open at once
 WIDE, STRETCH = 0.10, 2.5  # share of a 2.5 times wider curve: free if we are calibrated, +2 to +6 points if overconfident
 
 URL = os.environ.get("METACULUS_URL", "https://www.metaculus.com")
@@ -428,6 +428,8 @@ def main(args):
         else:
             sys.exit(__doc__)
     except Failure as error:
+        if now().hour in (0, 12, 16, 20):  # 9, 13, 17 and 21 h in Buenos Aires: never at night, four a day at most
+            print(f"Notify: Metaculus: el bot falló. {str(error)[:140]}")
         sys.exit(f"ERROR: {error}")
 
 

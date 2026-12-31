@@ -222,6 +222,7 @@ def rehearse():
         1, "numeric", title=f"What will the maximum air temperature at London Heathrow be on {day:%d %B %Y}?", unit="°C",
         range_min=-10, range_max=40, open_lower_bound=True, open_upper_bound=True,
         resolution_criteria="The highest temperature of that calendar day (UTC) in the METAR reports of station EGLL.")
+    FakeMetaculus.questions[2] = {**question(2, "binary", title="A closed question that nobody answered"), "status": "closed"}
     print("export METACULUS_URL=http://127.0.0.1:8765 METACULUS_TOKEN=secret", flush=True)
     http.server.ThreadingHTTPServer(("127.0.0.1", 8765), FakeMetaculus).serve_forever()
 
