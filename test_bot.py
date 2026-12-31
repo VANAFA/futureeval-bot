@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""python3 test_bot.py - the whole flow against a fake Metaculus, plus the server's own rules on random answers."""
+"""python3 test_bot.py            the whole flow against a fake Metaculus, plus the server's own rules on random answers
+python3 test_bot.py rehearse   a fake Metaculus with one real-world question, to try the agents without touching the account
+"""
 import datetime as dt
 import http.server
 import json
@@ -213,7 +215,20 @@ def test_whole_flow():
         server.shutdown()
 
 
+def rehearse():
+    day = bot.now() + dt.timedelta(days=5)
+    FakeMetaculus.stumble = {"lose_reply": 0, "refuse": 0}
+    FakeMetaculus.questions[1] = question(
+        1, "numeric", title=f"What will the maximum air temperature at London Heathrow be on {day:%d %B %Y}?", unit="°C",
+        range_min=-10, range_max=40, open_lower_bound=True, open_upper_bound=True,
+        resolution_criteria="The highest temperature of that calendar day (UTC) in the METAR reports of station EGLL.")
+    print("export METACULUS_URL=http://127.0.0.1:8765 METACULUS_TOKEN=secret", flush=True)
+    http.server.ThreadingHTTPServer(("127.0.0.1", 8765), FakeMetaculus).serve_forever()
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["rehearse"]:
+        rehearse()
     for name, test in list(globals().items()):
         if name.startswith("test_"):
             test()
