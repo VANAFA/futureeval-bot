@@ -4,9 +4,9 @@ An automatic forecaster for the [Metaculus FutureEval](https://www.metaculus.com
 
 ## How it works
 
-1. Every hour a scheduled task clones this repository and follows [RUN.md](RUN.md).
+1. Every hour a scheduled task pulls this repository and follows [RUN.md](RUN.md).
 2. `bot.py pending` asks Metaculus for open questions without our forecast and saves them in `work/`.
-3. For each question, independent agents ([forecaster.md](.claude/agents/forecaster.md), Claude Opus 5.6) read the source that will settle it, look for markets and consensus, and do the sums in Python.
+3. For each question, independent agents ([FORECAST.md](FORECAST.md), Claude Opus 5.6) read the source that will settle it, look for markets and consensus, and do the sums in Python.
 4. `bot.py submit` averages the runs, checks the result against the server's rules, and posts one forecast and one private comment with the reasoning. It asks the server first, so a question is never answered twice.
 5. Once a day another task follows [WATCH.md](WATCH.md) and notifies the owner only if a question was missed.
 

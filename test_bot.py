@@ -178,7 +178,7 @@ def test_whole_flow():
 
         assert "403" in run("pending", ok=False, key="wrong")
         out = run("pending")
-        assert out.count("Question ") == 4 * bot.RUNS and "submit" in out and "date is not supported" in out, out
+        assert out.count("Question ") == 4 * bot.RUNS and "general-purpose" in out and "submit" in out and "date is not supported" in out, out
         assert "Forecasts close in 169 minutes" in Path(folder, "work/1.md").read_text() or "170" in Path(folder, "work/1.md").read_text()
         assert "0, 1, 2, ..." in Path(folder, "work/4.md").read_text() or "0, 1, 2, 3" in Path(folder, "work/4.md").read_text()
 

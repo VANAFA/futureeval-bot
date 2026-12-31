@@ -23,6 +23,7 @@ from statistics import NormalDist, fmean
 
 TOURNAMENTS = ["33232", "minibench", "33121"]  # Spring 2027, current MiniBench, Fall 2026 (closes 6 Jan 2027)
 RUNS = 2  # independent agents per question
+AGENT = 'subagent_type "general-purpose", model "opus", effort "high", run_in_background false'
 BATCH = 8  # questions per hourly run, the ones that close first: two runs cover the 15 that MiniBench keeps open at once
 WIDE, STRETCH = 0.10, 2.5  # share of a 2.5 times wider curve: free if we are calibrated, +2 to +6 points if overconfident
 
@@ -323,11 +324,11 @@ def pending():
         return
     batch = sorted(found.values(), key=lambda item: item[1]["scheduled_close_time"])[:BATCH]
     print(f"{len(found)} open questions without our forecast. Now: {len(batch)}.\n")
-    print('Start these agents, all in one message, each with subagent_type "forecaster" and exactly this prompt:')
+    print(f"Start these agents, all in one message, each with {AGENT} and exactly this prompt:")
     for post_id, question in batch:
         save_question(question, post_id)
         for run in range(1, RUNS + 1):
-            print(f"  Question {question['id']}, run {run}")
+            print(f"  Read FORECAST.md and follow it. Question {question['id']}, run {run}.")
     print("\nWhen all have finished, run:\n  python3 bot.py submit", *(question["id"] for _, question in batch))
 
 
