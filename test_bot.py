@@ -2,8 +2,10 @@
 """python3 test_bot.py            the whole flow against a fake Metaculus, plus the server's own rules on random answers
 python3 test_bot.py rehearse   a fake Metaculus with one real-world question, to try the agents without touching the account
 """
+import contextlib
 import datetime as dt
 import http.server
+import io
 import json
 import os
 import random
@@ -199,8 +201,8 @@ def test_whole_flow():
             write(qid, 1, answer)
             assert "OK" in run("check", qid, 1)
 
-        out = run("submit", 1, 2, 3, 4)
-        assert out.count("are on Metaculus (1 of") == 4, out
+        out = run("submit", 999, 1, 2, 3, 4, ok=False)  # a mistyped number must not stop the others
+        assert out.count("are on Metaculus (1 of") == 4 and "999: not one of" in out, out
         run("submit", 1, 2, 3, 4)
         assert [f["question"] for f in FakeMetaculus.forecasts] == [1, 2, 3, 4], FakeMetaculus.forecasts  # once each, in spite of the lost reply
         assert [c["on_post"] for c in FakeMetaculus.comments] == [1001, 1002, 1003, 1004]
@@ -213,6 +215,17 @@ def test_whole_flow():
         out = run("report")
         assert "33232: 3 of 5" in out and "missed 4" in out and "average +12.0" in out, out
         server.shutdown()
+
+
+def test_who_alerts_the_owner():
+    real = bot.now
+    for hour, args, alert in [(12, ["submit", "999"], True), (12, ["check", "999", "1"], False), (7, ["submit", "999"], False)]:
+        bot.now = lambda: dt.datetime(2027, 1, 12, hour, tzinfo=dt.timezone.utc)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.suppress(SystemExit):
+            bot.main(args)
+        assert ("Notify:" in out.getvalue()) == alert, (hour, args, out.getvalue())
+    bot.now = real
 
 
 def rehearse():

@@ -348,6 +348,8 @@ def check(qid, run):
 
 
 def submit(qid):
+    if not (WORK / f"{qid}.json").exists():
+        raise Failure(f"{qid}: not one of the questions that pending listed")
     q = json.loads((WORK / f"{qid}.json").read_text())
     answers = []
     for run in range(1, RUNS + 1):
@@ -429,7 +431,8 @@ def main(args):
         else:
             sys.exit(__doc__)
     except Failure as error:
-        if now().hour in (0, 12, 16, 20):  # 9, 13, 17 and 21 h in Buenos Aires: never at night, four a day at most
+        # 9, 13, 17 and 21 h in Buenos Aires: never at night, four a day at most. Agents fix what `check` says by themselves
+        if args[0] != "check" and now().hour in (0, 12, 16, 20):
             print(f"Notify: Metaculus: el bot falló. {str(error)[:140]}")
         sys.exit(f"ERROR: {error}")
 
