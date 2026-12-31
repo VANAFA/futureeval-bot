@@ -1,0 +1,13 @@
+{
+  "env": {
+    "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"
+  },
+  "permissions": {
+    "deny": [
+      "Agent(web-fetch)",
+      "WebFetch(domain:metaculus.com)",
+      "WebFetch(domain:*.metaculus.com)",
+      "Bash(*metaculus.com*)"
+    ]
+  }
+}
