@@ -196,13 +196,21 @@ def test_whole_flow():
         assert "check the unit" in run("check", 3, 1, ok=False)
         write(4, 1, {"probabilities": {"0.5": 1}})
         assert "not one of the possible values" in run("check", 4, 1, ok=False)
+        age = lambda qid, when=(0, 0): os.utime(Path(folder, f"work/{qid}.json"), when)  # as if pending had run long ago
+        assert "Still working" in run("submit", 1)  # its agent may be about to fix it
+        age(1)
         assert "nothing posted" in run("submit", 1, ok=False)
+        age(1, None)
         for qid, answer in good.items():
             write(qid, 1, answer)
             assert "OK" in run("check", qid, 1)
+            if qid != 4:
+                write(qid, 2, answer)
 
         out = run("submit", 999, 1, 2, 3, 4, ok=False)  # a mistyped number must not stop the others
-        assert out.count("are on Metaculus (1 of") == 4 and "999: not one of" in out, out
+        assert out.count("are on Metaculus (2 of") == 3 and "999: not one of" in out and "submit 4\n" in out, out
+        age(4)
+        assert "are on Metaculus (1 of" in run("submit", 4)
         run("submit", 1, 2, 3, 4)
         assert [f["question"] for f in FakeMetaculus.forecasts] == [1, 2, 3, 4], FakeMetaculus.forecasts  # once each, in spite of the lost reply
         assert [c["on_post"] for c in FakeMetaculus.comments] == [1001, 1002, 1003, 1004]

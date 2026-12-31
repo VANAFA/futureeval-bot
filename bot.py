@@ -3,7 +3,7 @@
 
   bot.py pending          save the open questions we have not answered in work/ and list the agents to start
   bot.py check QID RUN    check the answer an agent wrote in work/QID.runRUN.json
-  bot.py submit QID...    combine the answers, post forecast and private comment, confirm on the server
+  bot.py submit QID...    wait for the answers, combine them, post forecast and private comment, confirm on the server
   bot.py report [DAYS]    questions closed in the last DAYS days, answered or missed, and our scores
 
 No command prints the forecast of an open question: the rules forbid a human in the loop.
@@ -25,11 +25,13 @@ TOURNAMENTS = ["33232", "minibench", "33121"]  # Spring 2027, current MiniBench,
 RUNS = 2  # independent agents per question
 AGENT = 'subagent_type "general-purpose", model "opus", effort "high", run_in_background false'
 BATCH = 8  # questions per hourly run, the ones that close first: two runs cover the 15 that MiniBench keeps open at once
+MINUTES = 30  # then a question is posted with the answers there are; agents are told to take 25 at most
 WIDE, STRETCH = 0.10, 2.5  # share of a 2.5 times wider curve: free if we are calibrated, +2 to +6 points if overconfident
 
 URL = os.environ.get("METACULUS_URL", "https://www.metaculus.com")
 WORK = Path(__file__).resolve().parent / "work"
 NORMAL = NormalDist()
+INVALID = (ValueError, TypeError, AttributeError, FileNotFoundError)  # what `load` raises for a bad or missing answer
 
 
 class Failure(Exception):
@@ -329,13 +331,13 @@ def pending():
         save_question(question, post_id)
         for run in range(1, RUNS + 1):
             print(f"  Read FORECAST.md and follow it. Question {question['id']}, run {run}.")
-    print("\nWhen all have finished, run:\n  python3 bot.py submit", *(question["id"] for _, question in batch))
+    print("\nThen run:\n  python3 bot.py submit", *(question["id"] for _, question in batch))
 
 
 def check(qid, run):
     try:
         answer = load(qid, run)
-    except (ValueError, TypeError, AttributeError, FileNotFoundError) as error:
+    except INVALID as error:
         raise Failure(f"fix work/{qid}.run{run}.json: {error}")
     q = json.loads((WORK / f"{qid}.json").read_text())
     if q["type"] in ("numeric", "discrete"):
@@ -347,6 +349,36 @@ def check(qid, run):
     print("OK, saved.")
 
 
+def ready(qid):
+    """Every agent saved a valid answer, or their time is up."""
+    file = WORK / f"{qid}.json"
+    if not file.exists() or time.time() - file.stat().st_mtime > MINUTES * 60:
+        return True  # `submit` says what is missing
+    try:
+        return all(load(qid, run) for run in range(1, RUNS + 1))
+    except INVALID:
+        return False
+
+
+def submit_all(waiting):
+    """Posts each question as soon as it is ready, so one slow agent does not hold back the rest."""
+    pause, failures = float(os.environ.get("RETRY_SECONDS", 5)), []
+    until = time.time() + 12 * pause  # 60 s: leaves another minute to post before the cloud's limit for one command
+    while waiting:
+        for qid in filter(ready, list(waiting)):
+            waiting.remove(qid)
+            try:
+                submit(qid)
+            except Failure as error:  # one bad question must not stop the others
+                failures.append(str(error))
+        if waiting and time.time() >= until:
+            print("Still working. Run this now: python3 bot.py submit", *waiting)
+            break
+        time.sleep(pause if waiting else 0)
+    if failures:
+        raise Failure("; ".join(failures))
+
+
 def submit(qid):
     if not (WORK / f"{qid}.json").exists():
         raise Failure(f"{qid}: not one of the questions that pending listed")
@@ -355,7 +387,7 @@ def submit(qid):
     for run in range(1, RUNS + 1):
         try:
             answers.append(load(qid, run))
-        except (ValueError, TypeError, AttributeError, FileNotFoundError) as error:
+        except INVALID as error:
             print(f"{qid}: run {run} has no valid answer ({error})")
     if not answers:
         raise Failure(f"{qid}: no valid answer, nothing posted")
@@ -418,14 +450,7 @@ def main(args):
         elif args[:1] == ["check"] and len(args) == 3:
             check(int(args[1]), int(args[2]))
         elif args[:1] == ["submit"] and len(args) > 1:
-            failures = []
-            for qid in args[1:]:
-                try:
-                    submit(int(qid))
-                except Failure as error:  # one bad question must not stop the others
-                    failures.append(str(error))
-            if failures:
-                raise Failure("; ".join(failures))
+            submit_all([int(qid) for qid in args[1:]])
         elif args[:1] == ["report"] and len(args) <= 2:
             report(float(args[1]) if len(args) == 2 else 1)
         else:
